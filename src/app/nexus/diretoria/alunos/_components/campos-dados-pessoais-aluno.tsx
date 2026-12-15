@@ -1,16 +1,20 @@
 "use client";
 import { User } from "lucide-react";
+import { useId } from "react";
 import type { ModalCadastroAlunoProps } from "./modal-cadastro-aluno";
 import { formatarCpf, type SimNao } from "./suporte";
 
 type CamposDadosPessoaisAlunoProps = {
 	form: ModalCadastroAlunoProps["form"];
 	setForm: ModalCadastroAlunoProps["setForm"];
+	cpfAtual?: string;
 };
 export function CamposDadosPessoaisAluno({
 	form,
 	setForm,
+	cpfAtual,
 }: CamposDadosPessoaisAlunoProps) {
+	const cpfId = useId();
 	return (
 		<div className="view-campos-dados-pessoais-aluno space-y-4">
 			<h4 className="font-bold text-gray-800 flex items-center gap-2 border-b border-gray-200 pb-2">
@@ -44,17 +48,35 @@ export function CamposDadosPessoaisAluno({
 					/>
 				</div>
 				<div className="space-y-1">
-					<label className="text-sm font-semibold text-gray-700">CPF</label>
+					<label
+						htmlFor={cpfId}
+						className="text-sm font-semibold text-gray-700"
+					>
+						{cpfAtual ? "Novo CPF" : "CPF"}
+					</label>
 					<input
-						required
-						type="text"
+						id={cpfId}
+						required={!cpfAtual}
+						type="password"
+						inputMode="numeric"
+						autoComplete="off"
+						aria-describedby={cpfAtual ? `${cpfId}-atual` : undefined}
+						minLength={14}
 						value={form.cpf}
 						onChange={(e) =>
 							setForm({ ...form, cpf: formatarCpf(e.target.value) })
 						}
 						placeholder="000.000.000-00"
-						className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 focus:border-sky-500 outline-none"
+						className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 focus:border-sky-500 outline-none [&::-ms-reveal]:hidden"
 					/>
+					{cpfAtual && (
+						<p
+							id={`${cpfId}-atual`}
+							className="text-sm text-slate-600 dark:text-slate-300"
+						>
+							CPF atual {cpfAtual}. Deixe em branco para manter.
+						</p>
+					)}
 				</div>
 				<div className="space-y-1">
 					<label className="text-sm font-semibold text-gray-700">

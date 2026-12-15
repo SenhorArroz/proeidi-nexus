@@ -1,5 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { mascararCpf } from "~/lib/cpf";
+import { cpfBusca } from "~/server/api/cpf";
 import { createTRPCRouter } from "~/server/api/trpc";
 import { directorProcedure, id, text } from "./procedures";
 
@@ -18,10 +20,23 @@ const candidatoInput = z.object({
 });
 
 export const candidatosRouter = createTRPCRouter({
+	buscarPorCpf: directorProcedure
+		.input(z.object({ semestreId: id, cpf: cpfBusca }))
+		.mutation(async ({ ctx, input }) => {
+			const candidatos = await ctx.db.candidato
+				.findMany({ where: input, select: { id: true } })
+				.catch(() => {
+					throw new TRPCError({
+						code: "INTERNAL_SERVER_ERROR",
+						message: "Não foi possível consultar as inscrições pelo CPF.",
+					});
+				});
+			return candidatos.map(({ id }) => id);
+		}),
 	list: directorProcedure
 		.input(z.object({ semestreId: id }))
-		.query(({ ctx, input }) =>
-			ctx.db.candidato.findMany({
+		.query(async ({ ctx, input }) => {
+			const candidatos = await ctx.db.candidato.findMany({
 				where: { semestreId: input.semestreId },
 				select: {
 					id: true,
@@ -35,15 +50,21 @@ export const candidatosRouter = createTRPCRouter({
 					createdAt: true,
 				},
 				orderBy: [{ curso: "asc" }, { ficha: "asc" }],
-			}),
-		),
+			});
+			return candidatos.map(({ cpf, ...candidato }) => ({
+				...candidato,
+				cpfMascarado: mascararCpf(cpf),
+			}));
+		}),
 	create: directorProcedure
 		.input(candidatoInput)
 		.mutation(({ ctx, input }) =>
 			ctx.db.candidato.create({ data: input, select: { id: true } }),
 		),
 	update: directorProcedure
-		.input(candidatoInput.extend({ id }))
+		.input(
+			candidatoInput.extend({ id, cpf: candidatoInput.shape.cpf.optional() }),
+		)
 		.mutation(async ({ ctx, input }) => {
 			const { id: candidatoId, ...data } = input;
 			const exists = await ctx.db.candidato.findFirst({

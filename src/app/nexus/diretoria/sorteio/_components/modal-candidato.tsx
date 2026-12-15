@@ -12,12 +12,13 @@ import {
 	User,
 	X,
 } from "lucide-react";
+import { useId } from "react";
 import { formatarCpf, formatarTelefone } from "./suporte";
 import { useGerenciarSorteio } from "./use-gerenciar-sorteio";
 
 type Estado = ReturnType<typeof useGerenciarSorteio>;
 type ModalCandidatoProps = {
-	setIsModalOpen: NonNullable<Estado["setIsModalOpen"]>;
+	fecharModal: Estado["fecharModal"];
 	candidatoEditando: Estado["candidatoEditando"];
 	salvarCandidato: NonNullable<Estado["salvarCandidato"]>;
 	form: NonNullable<Estado["form"]>;
@@ -25,18 +26,20 @@ type ModalCandidatoProps = {
 };
 
 export function ModalCandidato({
-	setIsModalOpen,
+	fecharModal,
 	candidatoEditando,
 	salvarCandidato,
 	form,
 	setForm,
 }: ModalCandidatoProps) {
+	const cpfId = useId();
+	const cpfAtual = candidatoEditando?.cpfMascarado;
 	return (
 		<div className="view-diretoria-sorteio-modal-candidato fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
 			{/* Backdrop */}
 			<div
 				className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm transition-opacity"
-				onClick={() => setIsModalOpen(false)}
+				onClick={fecharModal}
 			/>
 
 			{/* Modal Content */}
@@ -51,7 +54,8 @@ export function ModalCandidato({
 						{candidatoEditando ? "Editar Candidato" : "Nova Ficha de Inscrição"}
 					</h3>
 					<button
-						onClick={() => setIsModalOpen(false)}
+						type="button"
+						onClick={fecharModal}
 						className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
 					>
 						<X className="w-5 h-5" />
@@ -137,20 +141,33 @@ export function ModalCandidato({
 
 						{/* CPF */}
 						<div className="space-y-1">
-							<label className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
-								<FileDigit className="w-4 h-4 text-sky-500" /> CPF
+							<label
+								htmlFor={cpfId}
+								className="text-sm font-semibold text-gray-700 flex items-center gap-1.5"
+							>
+								<FileDigit className="w-4 h-4 text-sky-500" />{" "}
+								{cpfAtual ? "Novo CPF" : "CPF"}
 							</label>
 							<input
-								required
-								type="text"
+								id={cpfId}
+								required={!cpfAtual}
+								type="password"
+								autoComplete="off"
+								minLength={14}
+								aria-describedby={cpfAtual ? `${cpfId}-atual` : undefined}
 								value={form.cpf}
 								onChange={(e) =>
 									setForm({ ...form, cpf: formatarCpf(e.target.value) })
 								}
 								inputMode="numeric"
-								className="w-full bg-gray-50 border border-gray-200 text-gray-900 rounded-xl px-4 py-2.5 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-all"
+								className="w-full bg-gray-50 border border-gray-200 text-gray-900 rounded-xl px-4 py-2.5 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-all [&::-ms-reveal]:hidden"
 								placeholder="000.000.000-00"
 							/>
+							{cpfAtual && (
+								<p id={`${cpfId}-atual`} className="text-sm text-gray-600">
+									CPF atual {cpfAtual}. Deixe em branco para manter.
+								</p>
+							)}
 						</div>
 
 						{/* Telefone */}
@@ -197,7 +214,7 @@ export function ModalCandidato({
 					<div className="mt-8 flex flex-col-reverse gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
 						<button
 							type="button"
-							onClick={() => setIsModalOpen(false)}
+							onClick={fecharModal}
 							className="min-h-11 w-full rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 sm:w-auto"
 						>
 							Cancelar

@@ -1,7 +1,8 @@
 "use client";
 
 import { Plus, Search, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
+import { useBuscaAluno } from "~/app/_components/diretoria/use-busca-aluno";
 import { normalizarBusca } from "~/lib/texto";
 import { api } from "~/trpc/react";
 import type { GestaoTurmaProps } from "./janela-gestao-turma";
@@ -21,15 +22,20 @@ export function AlunosGestaoTurma({
 	salvando,
 }: AlunosGestaoTurmaProps) {
 	const buscaId = useId();
-	const [busca, setBusca] = useState("");
 	const semestreId = turma.semestreId ?? "";
+	const buscaAluno = useBuscaAluno(semestreId);
 	const cadastro = api.aluno.list.useQuery(
-		{ semestreId },
-		{ enabled: Boolean(semestreId) },
+		{ semestreId, alunoId: buscaAluno.alunoId ?? undefined },
+		{
+			enabled:
+				Boolean(semestreId) &&
+				(!buscaAluno.porCpf || Boolean(buscaAluno.alunoId)),
+		},
 	);
-	const buscaNormalizada = normalizarBusca(busca);
-	const correspondeAoNome = (aluno: { nome: string }) =>
-		normalizarBusca(aluno.nome).includes(buscaNormalizada);
+	const correspondeABusca = (aluno: { id: string; nome: string }) =>
+		buscaAluno.porCpf
+			? aluno.id === buscaAluno.alunoId
+			: normalizarBusca(aluno.nome).includes(buscaAluno.nome);
 	const alunosDb = cadastro.data ?? [];
 	const alunosPorId = new Map(alunosDb.map((aluno) => [aluno.id, aluno]));
 	const idsVinculados = new Set(turma.alunoIds);
@@ -46,22 +52,23 @@ export function AlunosGestaoTurma({
 	const secoes = [
 		{
 			titulo: "Alunos vinculados",
-			alunos: vinculados.filter(correspondeAoNome).sort(compararPorNome),
+			alunos: vinculados.filter(correspondeABusca).sort(compararPorNome),
 			vinculados: true,
 			mensagem: vinculados.length
-				? "Nenhum aluno vinculado encontrado com esse nome."
+				? "Nenhum aluno vinculado encontrado."
 				: "Esta turma ainda não tem alunos vinculados.",
 		},
 		{
 			titulo: "Alunos disponíveis",
 			alunos: alunosDb
 				.filter((aluno) => !idsVinculados.has(aluno.id))
-				.filter(correspondeAoNome)
+				.filter(correspondeABusca)
 				.sort(compararPorNome),
 			vinculados: false,
-			mensagem: buscaNormalizada
-				? "Nenhum aluno disponível encontrado com esse nome."
-				: "Nenhum outro aluno cadastrado neste semestre.",
+			mensagem:
+				buscaAluno.nome || buscaAluno.porCpf
+					? "Nenhum aluno disponível encontrado."
+					: "Nenhum outro aluno cadastrado neste semestre.",
 		},
 	];
 
@@ -69,28 +76,56 @@ export function AlunosGestaoTurma({
 		<div className="view-alunos-gestao-turma space-y-5">
 			<div>
 				<label htmlFor={buscaId} className="text-sm font-semibold">
-					Buscar aluno por nome
+					Buscar aluno por nome ou CPF
 				</label>
-				<div className="relative mt-2">
+				<form
+					onSubmit={buscaAluno.buscarCpf}
+					className="relative mt-2 flex items-center gap-2"
+				>
 					<Search
 						aria-hidden="true"
 						className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500 dark:text-slate-400"
 					/>
 					<input
 						id={buscaId}
-						type="search"
-						value={busca}
-						onChange={(event) => setBusca(event.target.value)}
-						placeholder="Digite o nome do aluno"
-						className="min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:placeholder:text-slate-400"
+						type={buscaAluno.porCpf ? "password" : "search"}
+						value={buscaAluno.busca}
+						onChange={(event) => buscaAluno.alterarBusca(event.target.value)}
+						autoComplete="off"
+						maxLength={80}
+						placeholder="Digite o nome ou o CPF do aluno"
+						className="min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:placeholder:text-slate-400 [&::-ms-reveal]:hidden"
 					/>
-				</div>
+					{buscaAluno.porCpf && (
+						<button
+							type="submit"
+							disabled={!buscaAluno.podeBuscarCpf}
+							className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-sky-700 disabled:opacity-50 dark:text-sky-300"
+						>
+							Buscar CPF
+						</button>
+					)}
+				</form>
+				{buscaAluno.mensagem && (
+					<p
+						role="status"
+						className="mt-1 text-sm text-slate-600 dark:text-slate-300"
+					>
+						{buscaAluno.mensagem}
+					</p>
+				)}
 				<p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
 					Use Salvar alterações para confirmar os vínculos.
 				</p>
 			</div>
 
-			<div className="grid gap-5 md:grid-cols-2">
+			<div
+				className={
+					buscaAluno.porCpf && buscaAluno.alunoId === undefined
+						? "hidden"
+						: "grid gap-5 md:grid-cols-2"
+				}
+			>
 				{secoes.map((secao) => (
 					<section key={secao.titulo} className="min-w-0">
 						<div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

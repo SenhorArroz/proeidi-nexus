@@ -23,10 +23,11 @@ export default function GerenciarSorteio() {
 		semestreSelecionado,
 		exportarInscricoes,
 		resultadoImportacao,
-		setSemestreId,
+		alterarSemestre,
 		semestres,
 		busca,
-		setBusca,
+		alterarBusca,
+		buscaCpf,
 		abrirModalNovo,
 		listaSmartphone,
 		carregandoSemestres,
@@ -35,7 +36,7 @@ export default function GerenciarSorteio() {
 		excluirCandidato,
 		listaComputador,
 		isModalOpen,
-		setIsModalOpen,
+		fecharModal,
 		candidatoEditando,
 		salvarCandidato,
 		form,
@@ -99,10 +100,11 @@ export default function GerenciarSorteio() {
 				{/* Barra de Controles (Semestre, busca e adicionar) */}
 				<FiltrosSorteio
 					semestreSelecionado={semestreSelecionado}
-					setSemestreId={setSemestreId}
+					alterarSemestre={alterarSemestre}
 					semestres={semestres}
 					busca={busca}
-					setBusca={setBusca}
+					alterarBusca={alterarBusca}
+					buscaCpf={buscaCpf}
 					abrirModalNovo={abrirModalNovo}
 				/>
 
@@ -120,7 +122,7 @@ export default function GerenciarSorteio() {
 			{/* MODAL DE CRUD */}
 			{isModalOpen && (
 				<ModalCandidato
-					setIsModalOpen={setIsModalOpen}
+					fecharModal={fecharModal}
 					candidatoEditando={candidatoEditando}
 					salvarCandidato={salvarCandidato}
 					form={form}

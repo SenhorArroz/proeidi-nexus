@@ -7,15 +7,19 @@ import type { Aluno } from "./suporte";
 export function useCadastroAluno({
 	semestreId,
 	semestreFiltro,
+	onCpfAlterado,
 }: {
 	semestreId: string | undefined;
 	semestreFiltro: string;
+	onCpfAlterado: () => void;
 }) {
 	const utils = api.useUtils();
 	const criarAluno = api.aluno.create.useMutation({
+		gcTime: 0,
 		onSuccess: () => utils.aluno.list.invalidate(),
 	});
 	const atualizarAluno = api.aluno.update.useMutation({
+		gcTime: 0,
 		onSuccess: () => utils.aluno.list.invalidate(),
 	});
 
@@ -52,6 +56,13 @@ export function useCadastroAluno({
 
 	const [form, setForm] = useState<Aluno>(stateInicial);
 
+	const fecharModal = () => {
+		setForm((atual) => ({ ...atual, cpf: "" }));
+		setIsModalOpen(false);
+		criarAluno.reset();
+		atualizarAluno.reset();
+	};
+
 	const abrirModalNovo = () => {
 		setForm({ ...stateInicial, semestre: semestreFiltro });
 		setAlunoEditando(null);
@@ -59,7 +70,7 @@ export function useCadastroAluno({
 	};
 
 	const abrirModalEdicao = (aluno: Aluno) => {
-		setForm({ ...aluno });
+		setForm({ ...aluno, cpf: "" });
 		setAlunoEditando(aluno);
 		setIsModalOpen(true);
 	};
@@ -83,11 +94,11 @@ export function useCadastroAluno({
 			delete formProcessado.necessidadeEspecialQual;
 
 		if (!semestreId) return;
+		const cpf = formProcessado.cpf.replace(/\D/g, "");
 		const payload = {
 			semestreId,
 			nome: formProcessado.nome,
 			dataNascimento: new Date(`${formProcessado.dataNascimento}T12:00:00`),
-			cpf: formProcessado.cpf.replace(/\D/g, ""),
 			corRaca: formProcessado.corRaca,
 			identidadeGenero: formProcessado.identidadeGenero,
 			lgbtqiapn: formProcessado.lgbtqiapn,
@@ -112,18 +123,24 @@ export function useCadastroAluno({
 			sistemaSmartphone: formProcessado.sistemaSmartphone || null,
 		};
 		const options = {
-			onSuccess: () => setIsModalOpen(false),
+			onSuccess: () => {
+				fecharModal();
+				if (alunoEditando && cpf) onCpfAlterado();
+			},
 			onError: (error: { message: string }) =>
 				alert(`Não foi possível salvar o aluno: ${error.message}`),
 		};
 		if (alunoEditando)
-			atualizarAluno.mutate({ ...payload, id: alunoEditando.id }, options);
-		else criarAluno.mutate(payload, options);
+			atualizarAluno.mutate(
+				{ ...payload, id: alunoEditando.id, cpf: cpf || undefined },
+				options,
+			);
+		else criarAluno.mutate({ ...payload, cpf }, options);
 	};
 
 	return {
 		isModalOpen,
-		setIsModalOpen,
+		fecharModal,
 		alunoEditando,
 		salvarAluno,
 		form,

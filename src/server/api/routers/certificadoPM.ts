@@ -36,6 +36,7 @@ const presencas = {
 const selecaoUsuario = {
 	nome: true,
 	matricula: true,
+	role: true,
 	turmasProfessor: turmas,
 	turmasMonitor: turmas,
 	presencasProfessor: presencas,
@@ -57,17 +58,33 @@ function nomeParaCertificado(titulo: string) {
 		.trim();
 }
 
+function ehTurmaVolantes({ titulo }: { titulo: string }) {
+	return nomeParaCertificado(titulo).toLowerCase() === "volantes";
+}
+
+function diretorSomenteEmVolantes(usuario: Usuario) {
+	return (
+		usuario.role === "DIRETOR" &&
+		usuario.turmasProfessor.length > 0 &&
+		usuario.turmasProfessor.every(({ turma }) => ehTurmaVolantes(turma))
+	);
+}
+
 function dadosCertificado(usuario: Usuario, tipo: TipoCertificado) {
 	const monitor = tipo === "monitor";
 	const turmasVinculadas = (
 		monitor ? usuario.turmasMonitor : usuario.turmasProfessor
 	).map(({ turma }) => turma);
+	const turmasConsideradas =
+		usuario.role === "DIRETOR"
+			? turmasVinculadas.filter((turma) => !ehTurmaVolantes(turma))
+			: turmasVinculadas;
 	const periodo = periodoDasAulas(
-		turmasVinculadas.flatMap((turma) => turma.eventos),
+		turmasConsideradas.flatMap((turma) => turma.eventos),
 	);
 	if (!periodo) return null;
 
-	const turmaIds = new Set(turmasVinculadas.map(({ id }) => id));
+	const turmaIds = new Set(turmasConsideradas.map(({ id }) => id));
 	const diasPresentes = new Set(
 		(monitor ? usuario.presencasMonitor : usuario.presencasProfessor)
 			.filter(
@@ -78,7 +95,7 @@ function dadosCertificado(usuario: Usuario, tipo: TipoCertificado) {
 	);
 	const cursos = [
 		...new Set(
-			turmasVinculadas
+			turmasConsideradas
 				.map(({ titulo }) => nomeParaCertificado(titulo))
 				.filter(Boolean),
 		),
@@ -87,6 +104,7 @@ function dadosCertificado(usuario: Usuario, tipo: TipoCertificado) {
 	return {
 		nome: formatarNomeCertificado(usuario.nome),
 		matricula: usuario.matricula,
+		volante: monitor && turmasConsideradas.some(ehTurmaVolantes),
 		cursos: cursos.length ? cursos : ["Inclusão Digital"],
 		cargaHoraria: diasPresentes.size * 6,
 		...periodo,
@@ -120,8 +138,6 @@ async function gerarPdf(
 		const pagina = paginas[indice];
 		if (!pagina) throw new Error("Não foi possível copiar a página do modelo.");
 		pdf.addPage(pagina);
-		const preposicaoCurso =
-			certificado.cursos.length > 1 ? "dos cursos de" : "do curso de";
 		const spans: TextSpan[] = [
 			{
 				text: "Declaro, para os fins que se fizerem necessários, que o(a) discente ",
@@ -141,12 +157,24 @@ async function gerarPdf(
 			{ text: certificado.fim, font: negrito, color: cor },
 			{ text: ", com uma carga horária total de ", font: normal, color: cor },
 			{ text: `${certificado.cargaHoraria} horas`, font: negrito, color: cor },
-			{ text: ". O(a) discente atuou como ", font: normal, color: cor },
-			{ text: funcao, font: negrito, color: cor },
-			{ text: ` ${preposicaoCurso} `, font: normal, color: cor },
-			{ text: certificado.cursos.join(" e "), font: negrito, color: cor },
-			{ text: ".", font: normal, color: cor },
 		];
+		if (certificado.volante) {
+			spans.push({
+				text: ". Atuou como volante no projeto.",
+				font: normal,
+				color: cor,
+			});
+		} else {
+			const preposicaoCurso =
+				certificado.cursos.length > 1 ? "dos cursos de" : "do curso de";
+			spans.push(
+				{ text: ". O(a) discente atuou como ", font: normal, color: cor },
+				{ text: funcao, font: negrito, color: cor },
+				{ text: ` ${preposicaoCurso} `, font: normal, color: cor },
+				{ text: certificado.cursos.join(" e "), font: negrito, color: cor },
+				{ text: ".", font: normal, color: cor },
+			);
+		}
 		const yAposTexto = desenharParagrafoFormatado(pagina, spans, {
 			x: 50,
 			y: 600,
@@ -185,8 +213,9 @@ export const certificadoRouter = createTRPCRouter({
 			if (!certificado)
 				throw new TRPCError({
 					code: "BAD_REQUEST",
-					message:
-						"O usuário precisa ter uma turma vinculada com aulas cadastradas.",
+					message: diretorSomenteEmVolantes(usuario)
+						? "O diretor está vinculado somente à turma Volantes."
+						: "O usuário precisa ter uma turma vinculada com aulas cadastradas.",
 				});
 
 			return {
@@ -226,12 +255,19 @@ export const certificadoRouter = createTRPCRouter({
 			for (const usuario of usuarios) {
 				const certificado = dadosCertificado(usuario, input.tipo);
 				if (certificado) certificados.push(certificado);
-				else semDados.push(usuario.nome);
+				else if (!diretorSomenteEmVolantes(usuario))
+					semDados.push(usuario.nome);
 			}
 			if (semDados.length)
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: `Não é possível gerar certificados sem turmas e aulas cadastradas para: ${semDados.join(", ")}.`,
+				});
+			if (!certificados.length)
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message:
+						"Os diretores selecionados estão vinculados somente à turma Volantes.",
 				});
 
 			return {

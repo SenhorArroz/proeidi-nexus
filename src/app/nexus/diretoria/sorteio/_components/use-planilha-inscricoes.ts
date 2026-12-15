@@ -8,7 +8,6 @@ import {
 	cursoDaPlanilha,
 	dataDaPlanilha,
 	dataDoCampo,
-	formatarCpf,
 	textoDaPlanilha,
 	valorDaLinha,
 } from "./suporte";
@@ -39,7 +38,7 @@ export function usePlanilhaInscricoes(
 			[CABECALHOS_PLANILHA[1]!]: candidato.nome,
 			[CABECALHOS_PLANILHA[2]!]: candidato.ficha,
 			[CABECALHOS_PLANILHA[3]!]: dataDoCampo(candidato.dataNascimento),
-			[CABECALHOS_PLANILHA[4]!]: formatarCpf(candidato.cpf),
+			[CABECALHOS_PLANILHA[4]!]: candidato.cpfMascarado,
 			[CABECALHOS_PLANILHA[5]!]: candidato.telefone,
 			[CABECALHOS_PLANILHA[6]!]: candidato.emergencia,
 			[CABECALHOS_PLANILHA[7]!]: candidato.curso,
@@ -92,6 +91,7 @@ export function usePlanilhaInscricoes(
 			if (!linhas.length)
 				throw new Error("A planilha não possui inscrições para importar.");
 
+			let temCpfMascarado = false;
 			const erros: string[] = [];
 			const registros = linhas.flatMap((linha, indice) => {
 				const nome = textoDaPlanilha(valorDaLinha(linha, ["Nome Completo"]));
@@ -101,10 +101,13 @@ export function usePlanilhaInscricoes(
 				const dataNascimento = dataDaPlanilha(
 					valorDaLinha(linha, ["Data de Nascimento"]),
 				);
-				const cpf = textoDaPlanilha(valorDaLinha(linha, ["CPF"])).replace(
-					/\D/g,
-					"",
-				);
+				const cpfNaPlanilha = textoDaPlanilha(valorDaLinha(linha, ["CPF"]));
+				if (cpfNaPlanilha.includes("@")) {
+					temCpfMascarado = true;
+					erros.push(`linha ${indice + 2}`);
+					return [];
+				}
+				const cpf = cpfNaPlanilha.replace(/\D/g, "");
 				const telefone = textoDaPlanilha(
 					valorDaLinha(linha, ["Telefone para Contato", "Telefone Pessoal"]),
 				);
@@ -150,6 +153,10 @@ export function usePlanilhaInscricoes(
 				];
 			});
 
+			if (!registros.length && temCpfMascarado)
+				throw new Error(
+					"A planilha contém CPF mascarado. Use a planilha de origem com os documentos informados.",
+				);
 			if (!registros.length)
 				throw new Error(
 					`Nenhuma linha válida foi encontrada. Revise ${erros.slice(0, 8).join(", ")}.`,

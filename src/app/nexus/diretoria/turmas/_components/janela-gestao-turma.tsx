@@ -244,6 +244,7 @@ export function JanelaGestaoTurma({
 
 					{aba === "alunos" && (
 						<AlunosGestaoTurma
+							key={turma.semestreId}
 							turma={turma}
 							onChange={onChange}
 							salvando={salvando}

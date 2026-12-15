@@ -19,10 +19,9 @@ import {
 export default function GerenciarAlunos() {
 	const {
 		semestreFiltro,
-		setBusca,
+		buscaAluno,
 		setSemestreFiltro,
 		semestresDb,
-		busca,
 		handleGerarLoteCertificados,
 		gerarLoteMutation,
 		setIsImportModalOpen,
@@ -59,7 +58,7 @@ export default function GerenciarAlunos() {
 		semestreDestino,
 		turmasDestino,
 		isModalOpen,
-		setIsModalOpen,
+		fecharModal,
 		alunoEditando,
 		salvarAluno,
 		form,
@@ -116,7 +115,7 @@ export default function GerenciarAlunos() {
 							data-tour="alunos-semestre"
 							value={semestreFiltro}
 							onChange={(e) => {
-								setBusca("");
+								buscaAluno.alterarBusca("");
 								setSemestreFiltro(e.target.value);
 							}}
 							disabled={!semestresDb?.length}
@@ -135,8 +134,7 @@ export default function GerenciarAlunos() {
 
 				{/* Controles de Filtro e Busca */}
 				<AcoesAlunos
-					busca={busca}
-					setBusca={setBusca}
+					buscaAluno={buscaAluno}
 					handleGerarLoteCertificados={handleGerarLoteCertificados}
 					gerarLoteMutation={gerarLoteMutation}
 					setIsImportModalOpen={setIsImportModalOpen}
@@ -152,21 +150,23 @@ export default function GerenciarAlunos() {
 				/>
 
 				{/* Lista de Alunos (Grid) */}
-				<ListaAlunos
-					carregandoSemestres={carregandoSemestres}
-					carregandoAlunos={carregandoAlunos}
-					carregandoTurmas={carregandoTurmas}
-					alunosFiltrados={alunosFiltrados}
-					alunosSelecionados={alunosSelecionados}
-					alternarSelecao={alternarSelecao}
-					abrirContinuidade={abrirContinuidade}
-					estiloVerInformacoes={estiloVerInformacoes}
-					handleGerarCertificadoIndividual={handleGerarCertificadoIndividual}
-					gerandoAlunoId={gerandoAlunoId}
-					abrirModalEdicao={abrirModalEdicao}
-					excluirAluno={excluirAluno}
-					estiloExcluirAluno={estiloExcluirAluno}
-				/>
+				{(!buscaAluno.porCpf || buscaAluno.alunoId !== undefined) && (
+					<ListaAlunos
+						carregandoSemestres={carregandoSemestres}
+						carregandoAlunos={carregandoAlunos}
+						carregandoTurmas={carregandoTurmas}
+						alunosFiltrados={alunosFiltrados}
+						alunosSelecionados={alunosSelecionados}
+						alternarSelecao={alternarSelecao}
+						abrirContinuidade={abrirContinuidade}
+						estiloVerInformacoes={estiloVerInformacoes}
+						handleGerarCertificadoIndividual={handleGerarCertificadoIndividual}
+						gerandoAlunoId={gerandoAlunoId}
+						abrirModalEdicao={abrirModalEdicao}
+						excluirAluno={excluirAluno}
+						estiloExcluirAluno={estiloExcluirAluno}
+					/>
+				)}
 			</div>
 
 			{alunosParaContinuar.length > 0 && (
@@ -192,7 +192,7 @@ export default function GerenciarAlunos() {
             --------------------------------------------------------------------------- */}
 			{isModalOpen && (
 				<ModalCadastroAluno
-					setIsModalOpen={setIsModalOpen}
+					fecharModal={fecharModal}
 					alunoEditando={alunoEditando}
 					salvarAluno={salvarAluno}
 					form={form}

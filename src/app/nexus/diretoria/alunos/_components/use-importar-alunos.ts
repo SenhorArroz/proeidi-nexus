@@ -70,6 +70,12 @@ export function useImportarAlunos({
 			);
 			return;
 		}
+		if (newAlunos.some((aluno) => aluno.cpf?.includes("@"))) {
+			alert(
+				"A planilha contém CPF mascarado. Use a planilha de origem com os documentos informados.",
+			);
+			return;
+		}
 
 		const obrigatorios: { campo: keyof Aluno; nome: string }[] = [
 			{ campo: "nome", nome: "Nome" },

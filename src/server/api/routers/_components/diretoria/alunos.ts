@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { mascararCpf } from "~/lib/cpf";
 import { createTRPCRouter } from "~/server/api/trpc";
 import { directorProcedure, id, text } from "./procedures";
 
@@ -140,8 +141,8 @@ export const alunosRouter = createTRPCRouter({
 				busca: z.string().trim().max(80).optional(),
 			}),
 		)
-		.query(({ ctx, input }) =>
-			ctx.db.aluno.findMany({
+		.query(async ({ ctx, input }) => {
+			const alunos = await ctx.db.aluno.findMany({
 				where: {
 					semestreId: input.semestreId,
 					...(input.busca
@@ -181,8 +182,12 @@ export const alunosRouter = createTRPCRouter({
 				},
 				orderBy: { nome: "asc" },
 				take: 200,
-			}),
-		),
+			});
+			return alunos.map((aluno) => ({
+				...aluno,
+				cpf: mascararCpf(aluno.cpf),
+			}));
+		}),
 	create: directorProcedure
 		.input(alunoInput)
 		.mutation(async ({ ctx, input }) => {
@@ -204,7 +209,7 @@ export const alunosRouter = createTRPCRouter({
 			});
 		}),
 	update: directorProcedure
-		.input(alunoInput.extend({ id }))
+		.input(alunoInput.extend({ id, cpf: alunoInput.shape.cpf.optional() }))
 		.mutation(async ({ ctx, input }) => {
 			const { id: alunoId, turmaIds, ...aluno } = input;
 			const valid = await ctx.db.turma.count({

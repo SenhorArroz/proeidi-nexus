@@ -1,7 +1,9 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { mascararCpf } from "~/lib/cpf";
+import { cpfBusca } from "~/server/api/cpf";
 import { createTRPCRouter } from "~/server/api/trpc";
-import { directorProcedure } from "~/server/api/routers/diretoria";
+import { directorProcedure } from "./_components/diretoria/procedures";
 
 const id = z.string().cuid();
 const optionalText = z.string().trim().max(240).nullable().optional();
@@ -61,6 +63,10 @@ const alunoImportInput = alunoInput.extend({
 	cpf: z
 		.string()
 		.trim()
+		.refine(
+			(value) => !value.includes("@"),
+			"Informe o CPF sem máscara de privacidade.",
+		)
 		.transform((value) => value.replace(/\D/g, ""))
 		.pipe(z.string().min(1, "CPF deve conter ao menos um dígito.").max(11)),
 	turmaIds: z
@@ -116,21 +122,37 @@ async function validateTurmas(
 }
 
 export const alunoRouter = createTRPCRouter({
+	buscarPorCpf: directorProcedure
+		.input(z.object({ semestreId: id, cpf: cpfBusca }))
+		.mutation(async ({ ctx, input: { semestreId, cpf } }) => {
+			const aluno = await ctx.db.aluno
+				.findUnique({
+					where: { cpf_semestreId: { cpf, semestreId } },
+					select: { id: true },
+				})
+				.catch(() => {
+					throw new TRPCError({
+						code: "INTERNAL_SERVER_ERROR",
+						message: "Não foi possível buscar pelo CPF.",
+					});
+				});
+			return aluno?.id ?? null;
+		}),
 	list: directorProcedure
 		.input(
-			z.object({ semestreId: id, busca: z.string().trim().max(80).optional() }),
+			z.object({
+				semestreId: id,
+				alunoId: id.optional(),
+				busca: z.string().trim().max(80).optional(),
+			}),
 		)
-		.query(({ ctx, input }) =>
-			ctx.db.aluno.findMany({
+		.query(async ({ ctx, input }) => {
+			const alunos = await ctx.db.aluno.findMany({
 				where: {
+					id: input.alunoId,
 					semestreId: input.semestreId,
 					...(input.busca
-						? {
-								OR: [
-									{ nome: { contains: input.busca, mode: "insensitive" } },
-									{ cpf: { contains: input.busca.replace(/\D/g, "") } },
-								],
-							}
+						? { nome: { contains: input.busca, mode: "insensitive" } }
 						: {}),
 				},
 				select: {
@@ -142,8 +164,12 @@ export const alunoRouter = createTRPCRouter({
 				},
 				orderBy: { nome: "asc" },
 				take: 200,
-			}),
-		),
+			});
+			return alunos.map((aluno) => ({
+				...aluno,
+				cpf: mascararCpf(aluno.cpf),
+			}));
+		}),
 	create: directorProcedure
 		.input(alunoInput)
 		.mutation(async ({ ctx, input }) => {
@@ -158,7 +184,7 @@ export const alunoRouter = createTRPCRouter({
 			});
 		}),
 	update: directorProcedure
-		.input(alunoInput.extend({ id }))
+		.input(alunoInput.extend({ id, cpf: alunoInput.shape.cpf.optional() }))
 		.mutation(async ({ ctx, input }) => {
 			const { id: alunoId, semestreId, ...aluno } = input;
 			const exists = await ctx.db.aluno.findFirst({
@@ -204,7 +230,7 @@ export const alunoRouter = createTRPCRouter({
 				},
 			});
 			if (!aluno) throw new TRPCError({ code: "NOT_FOUND" });
-			return aluno;
+			return { ...aluno, cpf: mascararCpf(aluno.cpf) };
 		}),
 	remove: directorProcedure
 		.input(z.object({ id, semestreId: id }))

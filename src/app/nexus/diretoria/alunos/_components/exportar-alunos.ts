@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { mascararCpf } from "~/lib/cpf";
 import type { Aluno } from "./suporte";
 
 export function exportarAlunos(
@@ -10,7 +11,7 @@ export function exportarAlunos(
 		return;
 	}
 
-	// Ordem dos campos conforme pedidos no formulário, com cabeçalhos legíveis
+	// Inclua apenas os campos autorizados para esta exportação.
 	const colunasOrdenadas: {
 		chave: Exclude<keyof Aluno, "turmasVinculadas">;
 		cabecalho: string;
@@ -22,15 +23,6 @@ export function exportarAlunos(
 		{ chave: "nome", cabecalho: "Nome - completo e sem abreviações" },
 		{ chave: "dataNascimento", cabecalho: "Data de nascimento" },
 		{ chave: "cpf", cabecalho: "CPF" },
-		{ chave: "corRaca", cabecalho: "Qual é sua cor ou raça?" },
-		{
-			chave: "identidadeGenero",
-			cabecalho: "Qual sua identidade de gênero?",
-		},
-		{
-			chave: "lgbtqiapn",
-			cabecalho: "Você se identifica como uma pessoa LGBTQIAPN+?",
-		},
 		{ chave: "telefone", cabecalho: "Telefone" },
 		{ chave: "contatoEmergencia", cabecalho: "Contato de emergência" },
 		{ chave: "email", cabecalho: "E-mail" },
@@ -50,17 +42,6 @@ export function exportarAlunos(
 			chave: "estudoLocal",
 			cabecalho: "Se sim na questão anterior: onde estuda e qual o curso?",
 		},
-		// Saúde
-		{ chave: "problemaSaude", cabecalho: "Possui algum problema de saúde" },
-		{ chave: "problemaSaudeQual", cabecalho: "Qual?" },
-		{
-			chave: "necessidadeEspecial",
-			cabecalho: "Você tem alguma necessidade especial?",
-		},
-		{
-			chave: "necessidadeEspecialQual",
-			cabecalho: "Qual é a sua necessidade especial?",
-		},
 		// Infraestrutura
 		{ chave: "acessoInternet", cabecalho: "Você tem acesso à internet?" },
 		{ chave: "temComputador", cabecalho: "Você tem computador ou notebook?" },
@@ -75,7 +56,8 @@ export function exportarAlunos(
 	const dadosFormatados = alunosFiltrados.map((aluno) => {
 		const linha: Record<string, string> = {};
 		colunasOrdenadas.forEach(({ chave, cabecalho }) => {
-			linha[cabecalho] = aluno[chave] ?? "";
+			linha[cabecalho] =
+				chave === "cpf" ? mascararCpf(aluno.cpf) : (aluno[chave] ?? "");
 		});
 		return linha;
 	});

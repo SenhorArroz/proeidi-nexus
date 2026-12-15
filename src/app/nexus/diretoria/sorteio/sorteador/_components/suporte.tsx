@@ -4,7 +4,7 @@ export type CandidatoExportavel = {
 	ficha: string;
 	nome: string;
 	dataNascimento: Date;
-	cpf: string;
+	cpfMascarado: string;
 	telefone: string;
 	emergencia: string;
 	curso: "SMARTPHONE" | "COMPUTADOR";
@@ -21,15 +21,6 @@ export const CABECALHOS_INSCRICAO = [
 	"Contato de Emergência",
 	"Curso de interesse - Apenas uma opção",
 ] as const;
-
-export const formatarCpf = (valor: string) => {
-	const digitos = valor.replace(/\D/g, "").slice(0, 11);
-	if (digitos.length <= 3) return digitos;
-	if (digitos.length <= 6) return `${digitos.slice(0, 3)}.${digitos.slice(3)}`;
-	if (digitos.length <= 9)
-		return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6)}`;
-	return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-${digitos.slice(9)}`;
-};
 
 export const exportarResultados = async (
 	smartphone: number[],
@@ -60,7 +51,7 @@ export const exportarResultados = async (
 						[CABECALHOS_INSCRICAO[1]]: candidato.nome,
 						[CABECALHOS_INSCRICAO[2]]: candidato.ficha,
 						[CABECALHOS_INSCRICAO[3]]: candidato.dataNascimento,
-						[CABECALHOS_INSCRICAO[4]]: formatarCpf(candidato.cpf),
+						[CABECALHOS_INSCRICAO[4]]: candidato.cpfMascarado,
 						[CABECALHOS_INSCRICAO[5]]: candidato.telefone,
 						[CABECALHOS_INSCRICAO[6]]: candidato.emergencia,
 						[CABECALHOS_INSCRICAO[7]]:

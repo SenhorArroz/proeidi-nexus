@@ -14,8 +14,7 @@ import type { useGerenciarAlunos } from "./use-gerenciar-alunos";
 
 type Estado = ReturnType<typeof useGerenciarAlunos>;
 type AcoesAlunosProps = {
-	busca: NonNullable<Estado["busca"]>;
-	setBusca: NonNullable<Estado["setBusca"]>;
+	buscaAluno: Estado["buscaAluno"];
 	handleGerarLoteCertificados: NonNullable<
 		Estado["handleGerarLoteCertificados"]
 	>;
@@ -33,8 +32,7 @@ type AcoesAlunosProps = {
 };
 
 export function AcoesAlunos({
-	busca,
-	setBusca,
+	buscaAluno,
 	handleGerarLoteCertificados,
 	gerarLoteMutation,
 	setIsImportModalOpen,
@@ -51,15 +49,40 @@ export function AcoesAlunos({
 	return (
 		<div className="view-diretoria-alunos-acoes-alunos bg-white p-3 rounded-2xl border border-gray-200 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-4">
 			<div className="flex min-w-0 w-full flex-1 flex-col gap-3 lg:w-auto lg:flex-row lg:items-center lg:justify-end">
-				<div className="flex items-center gap-3 w-full lg:max-w-md bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500 transition-all">
-					<Search className="w-4 h-4 text-gray-400 shrink-0" />
-					<input
-						type="text"
-						placeholder="Buscar aluno por nome ou CPF..."
-						value={busca}
-						onChange={(e) => setBusca(e.target.value)}
-						className="w-full bg-transparent border-none focus:outline-none text-sm text-gray-700 placeholder:text-gray-400"
-					/>
+				<div className="w-full lg:max-w-md">
+					<form
+						onSubmit={buscaAluno.buscarCpf}
+						className="flex items-center gap-3 w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500 transition-all"
+					>
+						<Search className="w-4 h-4 text-gray-400 shrink-0" />
+						<input
+							type={buscaAluno.porCpf ? "password" : "text"}
+							aria-label="Buscar aluno por nome ou CPF"
+							autoComplete="off"
+							maxLength={80}
+							placeholder="Buscar aluno por nome ou CPF..."
+							value={buscaAluno.busca}
+							onChange={(e) => buscaAluno.alterarBusca(e.target.value)}
+							className="w-full bg-transparent border-none focus:outline-none text-sm text-gray-700 placeholder:text-gray-400 [&::-ms-reveal]:hidden"
+						/>
+						{buscaAluno.porCpf && (
+							<button
+								type="submit"
+								disabled={!buscaAluno.podeBuscarCpf}
+								className="shrink-0 text-sm font-semibold text-sky-700 disabled:opacity-50"
+							>
+								Buscar CPF
+							</button>
+						)}
+					</form>
+					{buscaAluno.mensagem && (
+						<p
+							role="status"
+							className="mt-1 px-1 text-sm text-slate-600 dark:text-slate-300"
+						>
+							{buscaAluno.mensagem}
+						</p>
+					)}
 				</div>
 				<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
 					<button

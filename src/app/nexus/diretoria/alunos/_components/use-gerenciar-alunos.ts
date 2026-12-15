@@ -1,28 +1,36 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useAccessibility } from "~/app/_components/accessibility-preferences";
+import { useBuscaAluno } from "~/app/_components/diretoria/use-busca-aluno";
 import { normalizarBusca } from "~/lib/texto";
 import { api } from "~/trpc/react";
 import { exportarAlunos } from "./exportar-alunos";
 import { useCadastroAluno } from "./use-cadastro-aluno";
 import { useImportarAlunos } from "./use-importar-alunos";
-import { type Aluno, downloadBase64Pdf, formatarCpf } from "./suporte";
+import { type Aluno, downloadBase64Pdf } from "./suporte";
 
 export function useGerenciarAlunos() {
 	const { theme } = useAccessibility();
 	const utils = api.useUtils();
 	const [semestreFiltro, setSemestreFiltro] = useState<string>("");
-	const [busca, setBusca] = useState("");
 	const { data: semestresDb, isLoading: carregandoSemestres } =
 		api.diretoria.semestres.list.useQuery();
 	const semestreSelecionado =
 		semestresDb?.find((s) => s.codigo === semestreFiltro) ??
 		semestresDb?.find((s) => s.ativo) ??
 		semestresDb?.[0];
+	const buscaAluno = useBuscaAluno(semestreSelecionado?.id);
 	const { data: alunosDb, isLoading: carregandoAlunos } =
 		api.aluno.list.useQuery(
-			{ semestreId: semestreSelecionado?.id ?? "c0000000000000000000000000" },
-			{ enabled: Boolean(semestreSelecionado) },
+			{
+				semestreId: semestreSelecionado?.id ?? "c0000000000000000000000000",
+				alunoId: buscaAluno.alunoId ?? undefined,
+			},
+			{
+				enabled:
+					Boolean(semestreSelecionado) &&
+					(!buscaAluno.porCpf || Boolean(buscaAluno.alunoId)),
+			},
 		);
 	const { data: turmasDb, isLoading: carregandoTurmas } =
 		api.diretoria.turmas.list.useQuery(
@@ -40,7 +48,6 @@ export function useGerenciarAlunos() {
 			]);
 		},
 	});
-	const [alunos, setAlunos] = useState<Aluno[]>([]);
 	const [alunosParaContinuar, setAlunosParaContinuar] = useState<Aluno[]>([]);
 	const [alunosSelecionados, setAlunosSelecionados] = useState<string[]>([]);
 	const [semestreDestinoId, setSemestreDestinoId] = useState("");
@@ -95,17 +102,15 @@ export function useGerenciarAlunos() {
 		},
 	});
 
-	useEffect(() => {
-		if (!alunosDb || !semestreSelecionado) return;
-		setAlunos(
-			alunosDb.map((a) => ({
+	const alunos: Aluno[] = semestreSelecionado
+		? (alunosDb ?? []).map((a) => ({
 				id: a.id,
 				semestre: semestreSelecionado.codigo,
 				turma: a.turmas.map((v) => v.turma.titulo).join(", "),
 				turmasVinculadas: a.turmas.map(({ turma }) => turma),
 				nome: a.nome,
 				dataNascimento: a.dataNascimento.toISOString().slice(0, 10),
-				cpf: formatarCpf(a.cpf),
+				cpf: a.cpf,
 				corRaca: a.corRaca,
 				identidadeGenero: a.identidadeGenero,
 				lgbtqiapn: a.lgbtqiapn,
@@ -128,9 +133,8 @@ export function useGerenciarAlunos() {
 				temComputador: a.temComputador ? "Sim" : "Não",
 				temSmartphone: a.temSmartphone ? "Sim" : "Não",
 				sistemaSmartphone: a.sistemaSmartphone ?? "",
-			})),
-		);
-	}, [alunosDb, semestreSelecionado]);
+			}))
+		: [];
 
 	useEffect(() => {
 		if (
@@ -143,6 +147,7 @@ export function useGerenciarAlunos() {
 	const cadastro = useCadastroAluno({
 		semestreId: semestreSelecionado?.id,
 		semestreFiltro,
+		onCpfAlterado: () => buscaAluno.alterarBusca(""),
 	});
 	const importacao = useImportarAlunos({
 		semestreId: semestreSelecionado?.id,
@@ -171,16 +176,11 @@ export function useGerenciarAlunos() {
 	};
 
 	// Filtros
-	const buscaNormalizada = normalizarBusca(busca);
-	const cpfBuscado = busca.replace(/\D/g, "");
-	const alunosFiltrados = alunos.filter(
-		(aluno) =>
-			aluno.semestre === semestreFiltro &&
-			(!buscaNormalizada ||
-				normalizarBusca(aluno.nome).includes(buscaNormalizada) ||
-				(cpfBuscado.length > 0 &&
-					aluno.cpf.replace(/\D/g, "").includes(cpfBuscado))),
-	);
+	const alunosFiltrados = buscaAluno.porCpf
+		? alunos.filter((aluno) => aluno.id === buscaAluno.alunoId)
+		: alunos.filter((aluno) =>
+				normalizarBusca(aluno.nome).includes(buscaAluno.nome),
+			);
 	const todosSelecionados =
 		alunosFiltrados.length > 0 &&
 		alunosFiltrados.every((aluno) => alunosSelecionados.includes(aluno.id));
@@ -249,10 +249,9 @@ export function useGerenciarAlunos() {
 
 	return {
 		semestreFiltro,
-		setBusca,
+		buscaAluno,
 		setSemestreFiltro,
 		semestresDb,
-		busca,
 		handleGerarLoteCertificados,
 		gerarLoteMutation,
 		semestreSelecionado,

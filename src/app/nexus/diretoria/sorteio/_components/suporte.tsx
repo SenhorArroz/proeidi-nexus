@@ -7,7 +7,7 @@ export interface Candidato {
 	ficha: string;
 	nome: string;
 	dataNascimento: string;
-	cpf: string;
+	cpfMascarado: string;
 	telefone: string;
 	emergencia: string;
 	curso: Curso;

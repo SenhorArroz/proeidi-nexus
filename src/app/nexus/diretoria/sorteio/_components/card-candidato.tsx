@@ -1,7 +1,7 @@
 "use client";
 
 import { FileDigit, Pencil, Phone, Trash2 } from "lucide-react";
-import { type Candidato, formatarCpf } from "./suporte";
+import type { Candidato } from "./suporte";
 
 export function CardCandidato({
 	candidato,
@@ -36,7 +36,7 @@ export function CardCandidato({
 				</h4>
 				<div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
 					<span className="flex items-center gap-1">
-						<FileDigit className="w-3 h-3" /> {formatarCpf(candidato.cpf)}
+						<FileDigit className="w-3 h-3" /> {candidato.cpfMascarado}
 					</span>
 					<span className="flex items-center gap-1">
 						<Phone className="w-3 h-3" /> {candidato.telefone}

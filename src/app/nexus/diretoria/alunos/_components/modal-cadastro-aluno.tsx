@@ -8,7 +8,7 @@ import { CamposTurmaAluno } from "./campos-turma-aluno";
 import type { useGerenciarAlunos } from "./use-gerenciar-alunos";
 type Estado = ReturnType<typeof useGerenciarAlunos>;
 export type ModalCadastroAlunoProps = {
-	setIsModalOpen: NonNullable<Estado["setIsModalOpen"]>;
+	fecharModal: Estado["fecharModal"];
 	alunoEditando: Estado["alunoEditando"];
 	salvarAluno: NonNullable<Estado["salvarAluno"]>;
 	form: NonNullable<Estado["form"]>;
@@ -17,7 +17,7 @@ export type ModalCadastroAlunoProps = {
 };
 
 export function ModalCadastroAluno({
-	setIsModalOpen,
+	fecharModal,
 	alunoEditando,
 	salvarAluno,
 	form,
@@ -28,7 +28,7 @@ export function ModalCadastroAluno({
 		<div className="view-diretoria-alunos-modal-cadastro-aluno fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
 			<div
 				className="absolute inset-0 bg-gray-900/50 backdrop-blur-sm"
-				onClick={() => setIsModalOpen(false)}
+				onClick={fecharModal}
 			/>
 
 			<div className="relative z-10 flex max-h-[96dvh] w-full max-w-4xl min-w-0 flex-col rounded-t-3xl border border-gray-100 bg-white shadow-2xl animate-in zoom-in-95 duration-200 sm:max-h-[90vh] sm:rounded-3xl">
@@ -42,7 +42,9 @@ export function ModalCadastroAluno({
 						{alunoEditando ? "Editar Ficha do Aluno" : "Matricular Novo Aluno"}
 					</h3>
 					<button
-						onClick={() => setIsModalOpen(false)} data-tour="alunos-cadastro-fechar"
+						type="button"
+						onClick={fecharModal}
+						data-tour="alunos-cadastro-fechar"
 						className="p-2 text-gray-400 hover:bg-gray-100 rounded-full"
 					>
 						<X className="w-5 h-5" />
@@ -61,7 +63,11 @@ export function ModalCadastroAluno({
 					/>
 
 					{/* SEÇÃO: DADOS GERAIS */}
-					<CamposDadosPessoaisAluno form={form} setForm={setForm} />
+					<CamposDadosPessoaisAluno
+						form={form}
+						setForm={setForm}
+						cpfAtual={alunoEditando?.cpf}
+					/>
 
 					{/* SEÇÃO: TRABALHO E ESTUDOS (CONDICIONAIS) */}
 					<CamposTrabalhoEstudoAluno form={form} setForm={setForm} />
@@ -76,7 +82,7 @@ export function ModalCadastroAluno({
 					<div className="sticky bottom-0 flex flex-col-reverse gap-2 border-t border-gray-100 bg-white pb-2 pt-4 sm:flex-row sm:justify-end sm:gap-3 sm:pt-6">
 						<button
 							type="button"
-							onClick={() => setIsModalOpen(false)}
+							onClick={fecharModal}
 							className="min-h-11 rounded-xl border border-gray-200 bg-white px-5 py-2.5 font-bold text-gray-600 hover:bg-gray-50"
 						>
 							Cancelar
